@@ -1,0 +1,31 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+artifacts/
+*.user
+*.suo
+
+# Rider / VS
+.vs/
+.idea/
+*.DotSettings.user
+
+# Logs
+*.log
+
+# Local config / secrets
+appsettings.local.json
+*.secret
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NuGet
+*.nupkg
+.nuget/
+packages/

@@ -1,0 +1,61 @@
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Publish AriyaPet (win-x64, self-contained)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore AriyaPet.sln
+
+      - name: Build (Release)
+        run: dotnet build AriyaPet.sln --configuration Release --no-restore
+
+      - name: Publish AriyaPet.App (self-contained win-x64)
+        run: >
+          dotnet publish src/AriyaPet.App/AriyaPet.App.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          -p:PublishSingleFile=false
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=embedded
+          --output publish/AriyaPet
+
+      - name: Verify executable and assets are present
+        shell: pwsh
+        run: |
+          $exe = "publish/AriyaPet/AriyaPet.exe"
+          if (-not (Test-Path $exe)) {
+            Write-Error "Expected $exe not found"
+            exit 1
+          }
+          $assets = Get-ChildItem -Path "publish/AriyaPet/assets/ariya" -Filter *.png -ErrorAction SilentlyContinue
+          if (-not $assets -or $assets.Count -lt 1) {
+            Write-Error "No avatar assets copied to publish/AriyaPet/assets/ariya"
+            exit 1
+          }
+          Write-Host "Found AriyaPet.exe and $($assets.Count) avatar PNG(s)."
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AriyaPet-win-x64
+          path: publish/AriyaPet/**
+          if-no-files-found: error
