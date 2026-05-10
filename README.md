@@ -1,24 +1,38 @@
 # AriyaPet
 
-A small Windows desktop pet that talks to a self-hosted [Hermes Agent](https://github.com/NousResearch/hermes-agent) Runs API server. Built on WPF / .NET 8. The app surfaces tool activity, reasoning, and streamed messages from a remote agent run as avatar state changes and an inline speech bubble.
+AriyaPet is a Windows desktop pet for a self-hosted [Hermes Agent](https://github.com/NousResearch/hermes-agent) Runs API server. It is built with WPF / .NET 8 and ships as a real Windows executable: **`AriyaPet.exe`**.
 
-The shipped binary is a real Windows executable: **`AriyaPet.exe`**. There is no `.bat` or `.py` launcher.
+Current client features:
+
+- Transparent always-on-top desktop pet window.
+- Advanced dark chat UI with user/assistant bubbles.
+- Hermes Runs API integration: `POST /v1/runs`, `GET /v1/runs/{run_id}/events`, `POST /v1/runs/{run_id}/stop`.
+- Live SSE rendering for reasoning, tool progress, streamed deltas, completion, failure, and cancellation.
+- File attachments:
+  - text/code/Markdown files are appended to the prompt;
+  - images are sent as multimodal `image_url` data URLs when the server supports multimodal input.
+- Voice input via configurable OpenAI Whisper-compatible STT endpoint.
+- Remote TTS playback via Hermes `POST /v1/audio/speech`.
+- Audio/voice bubbles for synthesized replies.
+- Chat history viewer backed by JSONL.
+- Live log viewer with export.
+- DPAPI-protected local storage for Hermes API key and optional STT API key.
 
 ---
 
 ## 1. Prerequisites
 
-- A Windows 10 / 11 machine (x64) for the client.
-- A separate machine (Linux / macOS / Windows) running the Hermes Runs API server, reachable from the client over [Tailscale](https://tailscale.com/) (or any other private network you control).
-- .NET 8 SDK is **only** required if you plan to build from source. Released artifacts are self-contained and bundle the .NET runtime.
+- Windows 10 / 11 x64 for the client.
+- A Hermes Agent API server reachable from the client over Tailscale or another private network.
+- .NET 8 SDK only if you build from source. Release artifacts include the runtime when published by CI.
+
+Do **not** expose the Hermes API server directly to the public internet. Use Tailscale/ACLs/firewalling and a long `API_SERVER_KEY`.
 
 ---
 
-## 2. Configure the Hermes Runs API server (Tailscale)
+## 2. Configure Hermes API Server
 
-On the host running Hermes, enable the Runs API server and make it bind to the Tailscale interface. The MVP expects a server reachable at `http://<tailscale-ip>:8642` with a static bearer key.
-
-Set the following environment variables before starting Hermes:
+On the host running Hermes, enable the API server and bind it to an address reachable from the Windows client:
 
 ```bash
 export API_SERVER_ENABLED=true
@@ -27,35 +41,69 @@ export API_SERVER_PORT=8642
 export API_SERVER_KEY=<choose-a-long-random-token>
 ```
 
-Notes:
+Useful checks from a trusted client:
 
-- `API_SERVER_HOST=0.0.0.0` is required so Hermes listens on the Tailscale interface and not just `127.0.0.1`. Tailscale's MagicDNS / ACLs are what keep the port private — do **not** expose it to the public internet.
-- `API_SERVER_KEY` is sent by the client as `Authorization: Bearer <token>`. Pick something long and random, e.g. `openssl rand -hex 32`.
-- Confirm the Tailscale IP of the server with `tailscale ip -4` and verify the API is reachable from the client with `curl -H "Authorization: Bearer <token>" http://<tailscale-ip>:8642/v1/capabilities`.
+```bash
+curl -H "Authorization: Bearer <API_SERVER_KEY>" \
+  http://<tailscale-ip>:8642/v1/capabilities
+```
+
+AriyaPet's remote TTS requires this Hermes capability:
+
+```http
+POST /v1/audio/speech
+Authorization: Bearer <API_SERVER_KEY>
+Content-Type: application/json
+
+{"text":"hello"}
+```
+
+The endpoint should return binary audio (`audio/ogg`, `audio/mpeg`, `audio/wav`, etc.). If your Hermes checkout does not advertise `audio_speech` in `/v1/capabilities`, update/apply the matching Hermes API Server patch before enabling Auto TTS in AriyaPet.
 
 ---
 
-## 3. Configure the AriyaPet client
+## 3. Configure AriyaPet
 
-1. Download `AriyaPet-win-x64.zip` from the GitHub Actions **build-windows** workflow (Artifacts panel) or from a release.
-2. Extract anywhere — keep `AriyaPet.exe` and the `assets/` folder side by side.
-3. Double-click **`AriyaPet.exe`** to launch. The pet appears in the bottom-right of the primary screen.
-4. Right-click the avatar (or click **Settings**) and fill in:
+1. Download `AriyaPet-win-x64.zip` from GitHub Actions or a GitHub Release.
+2. Extract it anywhere. Keep `AriyaPet.exe` and the `assets/` folder together.
+3. Launch **`AriyaPet.exe`**.
+4. Open **Settings** and set:
    - **Hermes Base URL**: `http://<tailscale-ip>:8642`
-   - **API Key**: the same value you chose for `API_SERVER_KEY`
-   - **Instructions** (optional): system prompt prepended to every run
-   - **Model** (optional): override the server's default model
-5. Click **Save**. The API key is encrypted with Windows DPAPI and stored at `%APPDATA%\AriyaPet\api.key.dat`. The other settings are written as JSON to `%APPDATA%\AriyaPet\settings.json`.
+   - **Hermes API Key**: the same value as `API_SERVER_KEY`
+   - **Model**: optional server-side model override
+   - **Instructions**: optional per-run instruction/system prompt
+   - **Auto TTS**: enable if the server supports `/v1/audio/speech`
+   - **STT endpoint**: optional OpenAI Whisper-compatible `/v1/audio/transcriptions`
+   - **STT API Key**: optional, only if your STT endpoint requires it
+   - **Attachment limit**: per-file MB limit
+5. Click **Save**.
+
+Storage paths:
+
+- Settings: `%APPDATA%\AriyaPet\settings.json`
+- Hermes API key: `%APPDATA%\AriyaPet\api.key.dat` encrypted by Windows DPAPI
+- STT API key: `%APPDATA%\AriyaPet\stt.key.dat` encrypted by Windows DPAPI
+- History: `%APPDATA%\AriyaPet\history.jsonl`
+- Logs: `%APPDATA%\AriyaPet\logs\ariya-pet.log`
+- TTS audio cache: `%APPDATA%\AriyaPet\audio\`
 
 ---
 
-## 4. How streaming works
+## 4. Using the pet
 
-AriyaPet does **not** use WebView2 or a browser `EventSource`. The SSE stream from `GET /v1/runs/{id}/events` is consumed directly by a C# `HttpClient` (`HermesSseClient`) with the `Authorization: Bearer <token>` header attached. Events of type `reasoning.available`, `tool.started`, `tool.completed`, `message.delta`, `run.completed`, `run.failed`, and `run.cancelled` drive the avatar state machine and the speech bubble. The **Stop** button calls `POST /v1/runs/{id}/stop` before cancelling the local stream.
+- Type a message and press **Send** or `Enter`.
+- Use `Shift+Enter` for a newline.
+- Click **📎 文件** or drag files onto the window to attach files.
+- Click **🎙 语音** to select an audio file and transcribe it through the configured STT endpoint.
+- Click **🔊 TTS** to synthesize/play the latest assistant reply.
+- Enable **Auto TTS** in Settings to synthesize assistant replies automatically.
+- Click **History** to view recent chat records.
+- Click **Log** to tail/export live logs.
+- Click **Stop** to request server-side run cancellation and stop the local stream.
 
 ---
 
-## 5. Build from source (optional)
+## 5. Build from source
 
 ```powershell
 dotnet restore AriyaPet.sln
@@ -66,33 +114,23 @@ dotnet publish src/AriyaPet.App/AriyaPet.App.csproj `
 publish\AriyaPet\AriyaPet.exe
 ```
 
-The same publish command runs in CI — see `.github/workflows/build-windows.yml`. The CI job uploads an artifact named **`AriyaPet-win-x64`** containing `AriyaPet.exe`, the .NET 8 runtime, and the `assets/ariya/*.png` avatar bitmaps.
+The CI workflow `.github/workflows/build-windows.yml` publishes a Windows artifact named **`AriyaPet-win-x64`**.
 
 ---
 
-## 6. MVP scope
+## 6. Troubleshooting
 
-Currently shipped:
-
-- WPF transparent always-on-top window with PNG avatar swap per state.
-- Hermes Run create + SSE event streaming over Tailscale.
-- DPAPI-protected API key, JSON settings.
-- Window position persistence.
-
-Out of scope for the MVP (placeholder hooks exist in `Services/TtsService.cs` and `Services/SttService.cs` and report `IsEnabled = false`):
-
-- Text-to-speech playback of message deltas.
-- Speech-to-text input via microphone.
-- Multi-pet / multi-monitor layout.
-- Auto-update.
-
----
-
-## 7. Troubleshooting
-
-| Symptom | Likely cause |
-|---|---|
-| "Hermes base URL is not configured." | Open Settings and set the base URL. |
-| 401 / 403 from the server | API key mismatch — verify `API_SERVER_KEY` on the host equals the value saved in Settings. |
-| No connection / timeout | Tailscale not running on either side, or `API_SERVER_HOST` left at `127.0.0.1`. |
-| Avatar shows the idle PNG only | Check that `assets/ariya/*.png` is next to `AriyaPet.exe` in the install folder. |
+- **"Hermes base URL is not configured."**
+  - Open Settings and set the Hermes Base URL.
+- **401 / 403 from Hermes**
+  - The saved Hermes API key does not match `API_SERVER_KEY`.
+- **Connection timeout**
+  - Check Tailscale, firewall rules, and `API_SERVER_HOST=0.0.0.0`.
+- **No TTS / 404 on `/v1/audio/speech`**
+  - The Hermes server does not include the remote TTS endpoint yet.
+- **Voice transcription fails**
+  - Configure a reachable STT endpoint and optional STT API key in Settings.
+- **Images are rejected**
+  - The Hermes API Server must support multimodal content parts on `/v1/runs`.
+- **Avatar stays idle**
+  - Ensure `assets/ariya/*.png` exists next to `AriyaPet.exe`.

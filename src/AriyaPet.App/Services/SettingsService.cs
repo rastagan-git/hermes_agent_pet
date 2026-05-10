@@ -16,6 +16,18 @@ public sealed class AppSettings
     [JsonPropertyName("model")]
     public string? Model { get; set; }
 
+    [JsonPropertyName("sttEndpoint")]
+    public string? SttEndpoint { get; set; }
+
+    [JsonPropertyName("sttModel")]
+    public string? SttModel { get; set; } = "whisper-1";
+
+    [JsonPropertyName("autoSpeakResponses")]
+    public bool AutoSpeakResponses { get; set; }
+
+    [JsonPropertyName("maxAttachmentBytes")]
+    public int MaxAttachmentBytes { get; set; } = 2 * 1024 * 1024;
+
     [JsonPropertyName("windowLeft")]
     public double? WindowLeft { get; set; }
 
@@ -25,8 +37,7 @@ public sealed class AppSettings
 
 /// <summary>
 /// Loads/saves <see cref="AppSettings"/> as JSON in
-/// %APPDATA%\AriyaPet\settings.json. The API key is stored separately
-/// via <see cref="SecretStore"/>.
+/// %APPDATA%\AriyaPet\settings.json. Secrets are stored separately via DPAPI.
 /// </summary>
 public sealed class SettingsService
 {
@@ -46,15 +57,37 @@ public sealed class SettingsService
         Directory.CreateDirectory(dir);
         _path = Path.Combine(dir, "settings.json");
         _current = Load();
+        NormalizeDefaults(_current);
     }
 
     public AppSettings Current => _current;
 
     public string SettingsDirectory => Path.GetDirectoryName(_path)!;
 
+    public string AudioDirectory
+    {
+        get
+        {
+            var dir = Path.Combine(SettingsDirectory, "audio");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
+    public string LogsDirectory
+    {
+        get
+        {
+            var dir = Path.Combine(SettingsDirectory, "logs");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
     public void Update(Action<AppSettings> mutator)
     {
         mutator(_current);
+        NormalizeDefaults(_current);
         Save();
     }
 
@@ -92,6 +125,24 @@ public sealed class SettingsService
         catch
         {
             // best-effort persistence
+        }
+    }
+
+    private static void NormalizeDefaults(AppSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.SttEndpoint))
+        {
+            settings.SttEndpoint = null;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.SttModel))
+        {
+            settings.SttModel = "whisper-1";
+        }
+
+        if (settings.MaxAttachmentBytes <= 0)
+        {
+            settings.MaxAttachmentBytes = 2 * 1024 * 1024;
         }
     }
 }

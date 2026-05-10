@@ -2,45 +2,90 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AriyaPet Settings"
-        Width="480" Height="420"
+        Width="560" Height="640"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize">
-    <Grid Margin="16">
+        ResizeMode="CanResize"
+        Background="#FF111827">
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE5E7EB" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Margin" Value="0,4,0,12" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Background" Value="#FF0B1220" />
+            <Setter Property="Foreground" Value="#FFF9FAFB" />
+            <Setter Property="BorderBrush" Value="#3345D6FF" />
+        </Style>
+        <Style TargetType="PasswordBox">
+            <Setter Property="Margin" Value="0,4,0,12" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Background" Value="#FF0B1220" />
+            <Setter Property="Foreground" Value="#FFF9FAFB" />
+            <Setter Property="BorderBrush" Value="#3345D6FF" />
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="Hermes Base URL (e.g. http://100.x.y.z:8642)" FontWeight="SemiBold" />
-        <TextBox Grid.Row="1" Margin="0,4,0,12" Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}" />
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Hermes API" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
 
-        <TextBlock Grid.Row="2" Text="API Key (stored locally via DPAPI)" FontWeight="SemiBold" />
-        <PasswordBox Grid.Row="3"
-                     x:Name="ApiKeyBox"
-                     Margin="0,4,0,12"
-                     PasswordChanged="OnApiKeyChanged" />
+                <TextBlock Text="Hermes Base URL（例如 http://100.x.y.z:8642）" FontWeight="SemiBold" />
+                <TextBox Text="{Binding BaseUrl, UpdateSourceTrigger=PropertyChanged}" />
 
-        <TextBlock Grid.Row="4" Text="Instructions (system prompt)" FontWeight="SemiBold" Margin="0,0,0,4" />
-        <TextBox Grid.Row="4"
-                 Margin="0,24,0,12"
-                 AcceptsReturn="True"
-                 TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto"
-                 Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Text="Hermes API Key（DPAPI 本机加密保存）" FontWeight="SemiBold" />
+                <PasswordBox x:Name="ApiKeyBox" PasswordChanged="OnApiKeyChanged" />
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Text="Model (optional):" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBox Width="240" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" />
-        </StackPanel>
+                <TextBlock Text="Model（可选）" FontWeight="SemiBold" />
+                <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" />
 
-        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="Cancel" Width="80" Margin="0,0,8,0" Click="OnCancelClick" />
-            <Button Content="Save" Width="80" IsDefault="True" Click="OnSaveClick" />
+                <TextBlock Text="Instructions / system prompt" FontWeight="SemiBold" />
+                <TextBox MinHeight="110"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         Text="{Binding Instructions, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Separator Margin="0,8,0,14" Background="#3345D6FF" />
+                <TextBlock Text="语音" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                <CheckBox Content="回复完成后自动调用远程 TTS 并播放语音气泡"
+                          Foreground="#FFE5E7EB"
+                          IsChecked="{Binding AutoSpeakResponses, UpdateSourceTrigger=PropertyChanged}"
+                          Margin="0,0,0,12" />
+
+                <TextBlock Text="STT endpoint（OpenAI Whisper-compatible /v1/audio/transcriptions）" FontWeight="SemiBold" />
+                <TextBox Text="{Binding SttEndpoint, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="STT API Key（可选，DPAPI 本机加密保存）" FontWeight="SemiBold" />
+                <PasswordBox x:Name="SttApiKeyBox" PasswordChanged="OnSttApiKeyChanged" />
+
+                <TextBlock Text="STT model" FontWeight="SemiBold" />
+                <TextBox Text="{Binding SttModel, UpdateSourceTrigger=PropertyChanged}" />
+
+                <Separator Margin="0,8,0,14" Background="#3345D6FF" />
+                <TextBlock Text="附件" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                    <TextBlock Text="单文件上限（MB）" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBox Width="80" Text="{Binding MaxAttachmentMb, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" Width="90" Click="OnCancelClick" />
+            <Button Content="Save" Width="90" IsDefault="True" Click="OnSaveClick" />
         </StackPanel>
     </Grid>
 </Window>

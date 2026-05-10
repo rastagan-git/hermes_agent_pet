@@ -13,6 +13,11 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private string _apiKey;
     private string _instructions;
     private string _model;
+    private string _sttEndpoint;
+    private string _sttApiKey;
+    private string _sttModel;
+    private bool _autoSpeakResponses;
+    private int _maxAttachmentMb;
 
     public SettingsViewModel(SettingsService settings, SecretStore secretStore)
     {
@@ -23,7 +28,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _baseUrl = current.BaseUrl ?? string.Empty;
         _instructions = current.Instructions ?? string.Empty;
         _model = current.Model ?? string.Empty;
+        _sttEndpoint = current.SttEndpoint ?? string.Empty;
+        _sttModel = current.SttModel ?? "whisper-1";
+        _autoSpeakResponses = current.AutoSpeakResponses;
+        _maxAttachmentMb = Math.Max(1, current.MaxAttachmentBytes / (1024 * 1024));
         _apiKey = _secretStore.LoadApiKey() ?? string.Empty;
+        _sttApiKey = _secretStore.LoadSttApiKey() ?? string.Empty;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -52,6 +62,36 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set => Set(ref _model, value);
     }
 
+    public string SttEndpoint
+    {
+        get => _sttEndpoint;
+        set => Set(ref _sttEndpoint, value);
+    }
+
+    public string SttApiKey
+    {
+        get => _sttApiKey;
+        set => Set(ref _sttApiKey, value);
+    }
+
+    public string SttModel
+    {
+        get => _sttModel;
+        set => Set(ref _sttModel, value);
+    }
+
+    public bool AutoSpeakResponses
+    {
+        get => _autoSpeakResponses;
+        set => Set(ref _autoSpeakResponses, value);
+    }
+
+    public int MaxAttachmentMb
+    {
+        get => _maxAttachmentMb;
+        set => Set(ref _maxAttachmentMb, Math.Max(1, value));
+    }
+
     public void Save()
     {
         _settings.Update(s =>
@@ -59,8 +99,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             s.BaseUrl = string.IsNullOrWhiteSpace(_baseUrl) ? null : _baseUrl.Trim();
             s.Instructions = string.IsNullOrWhiteSpace(_instructions) ? null : _instructions;
             s.Model = string.IsNullOrWhiteSpace(_model) ? null : _model.Trim();
+            s.SttEndpoint = string.IsNullOrWhiteSpace(_sttEndpoint) ? null : _sttEndpoint.Trim();
+            s.SttModel = string.IsNullOrWhiteSpace(_sttModel) ? "whisper-1" : _sttModel.Trim();
+            s.AutoSpeakResponses = _autoSpeakResponses;
+            s.MaxAttachmentBytes = Math.Max(1, _maxAttachmentMb) * 1024 * 1024;
         });
         _secretStore.SaveApiKey(_apiKey);
+        _secretStore.SaveSttApiKey(_sttApiKey);
     }
 
     private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)

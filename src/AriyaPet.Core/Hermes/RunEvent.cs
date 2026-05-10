@@ -5,9 +5,7 @@ namespace AriyaPet.Core.Hermes;
 
 /// <summary>
 /// Loose envelope for an SSE event payload from /v1/runs/{id}/events.
-/// The Hermes server uses a small set of event types: reasoning.available,
-/// message.delta, tool.started, tool.completed, run.completed, run.failed,
-/// run.cancelled. Unknown fields are tolerated.
+/// Unknown fields are tolerated so newer Hermes servers do not break older pets.
 /// </summary>
 public sealed class RunEvent
 {
@@ -32,14 +30,15 @@ public sealed class RunEvent
     [JsonPropertyName("message")]
     public string? Message { get; set; }
 
+    [JsonPropertyName("output")]
+    public string? Output { get; set; }
+
     [JsonPropertyName("error")]
     public JsonElement? Error { get; set; }
 
     /// <summary>
     /// Hermes currently emits tool as a string for Runs API tool progress
-    /// events, while future versions may use an object. Keep this loose so a
-    /// string payload like { "tool": "web_search" } does not make the whole
-    /// event fail JSON deserialization.
+    /// events, while future versions may use an object. Keep this loose.
     /// </summary>
     [JsonPropertyName("tool")]
     public JsonElement? Tool { get; set; }
@@ -56,12 +55,14 @@ public sealed class RunEvent
 
     public string? ResolvedDelta => Delta ?? Text ?? Content ?? Message;
 
-    public bool ToolErrored => Error is { } error && error.ValueKind switch
+    public string? ResolvedOutput => Output ?? Text ?? Content ?? Message;
+
+    public bool ToolErrored => Error is { } error && (error.ValueKind switch
     {
         JsonValueKind.True => true,
         JsonValueKind.String => IsTruthy(error.GetString()),
         _ => false,
-    };
+    });
 
     public string? ErrorText => Error is not { } error ? null : error.ValueKind switch
     {

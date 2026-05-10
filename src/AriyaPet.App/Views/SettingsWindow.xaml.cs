@@ -14,7 +14,11 @@ public partial class SettingsWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
 
-        Loaded += (_, _) => ApiKeyBox.Password = _viewModel.ApiKey;
+        Loaded += (_, _) =>
+        {
+            ApiKeyBox.Password = _viewModel.ApiKey;
+            SttApiKeyBox.Password = _viewModel.SttApiKey;
+        };
     }
 
     private void OnApiKeyChanged(object sender, RoutedEventArgs e)
@@ -22,6 +26,14 @@ public partial class SettingsWindow : Window
         if (sender is PasswordBox pb)
         {
             _viewModel.ApiKey = pb.Password;
+        }
+    }
+
+    private void OnSttApiKeyChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is PasswordBox pb)
+        {
+            _viewModel.SttApiKey = pb.Password;
         }
     }
 
