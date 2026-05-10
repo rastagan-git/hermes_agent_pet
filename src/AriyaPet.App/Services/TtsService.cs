@@ -42,7 +42,7 @@ public sealed class TtsService
         var url = baseUrl.TrimEnd('/') + "/v1/audio/speech";
         using var req = new HttpRequestMessage(HttpMethod.Post, url);
         AttachBearerToken(req, baseUrl);
-        req.Content = JsonContent.Create(new { text }, options: JsonOptions);
+        req.Content = JsonContent.Create(new { text, format = "mp3" }, options: JsonOptions);
 
         _log.Info("TTS request started");
         using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
